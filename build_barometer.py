@@ -349,6 +349,30 @@ def segments(elig):
     return out
 
 
+# ── Новини по культурах (вимога власника 03.12.2026): кожна новина — рівно на одній сторінці культури,
+# або загальна (лише «Всі культури»). Огляди з кількома культурами — загальні, щоб не дублювались.
+NEWS_CROP_RE = {
+    "ріпак": re.compile(r"ріпак|рапс|rapeseed|canola", re.I),
+    "соняшник": re.compile(r"соняшн|подсолн|sunflower", re.I),
+    "соя": re.compile(r"(?<![а-яіїєґ'])со[яїюєі](?![а-яіїєґ])|соєв|соев|soy", re.I),
+    "кукурудза": re.compile(r"кукурудз|кукуруз|corn|maize", re.I),
+    "ячмінь": re.compile(r"ячмін|ячмен|barley", re.I),
+    "пшениця": re.compile(r"пшениц|wheat", re.I),
+}
+
+
+def _crops_in(text):
+    return [c for c, rx in NEWS_CROP_RE.items() if rx.search(text or "")]
+
+
+def news_crop(item):
+    """Культура новини або None (загальна). Спершу заголовок; якщо в ньому культур немає — опис."""
+    hit = _crops_in(item.get("title", ""))
+    if not hit:
+        hit = _crops_in(item.get("summary", ""))
+    return hit[0] if len(hit) == 1 else None
+
+
 def best_prices(records):
     result = {}
     for c in CULTURES:
@@ -536,7 +560,7 @@ INJECTION_JS = r"""
     if(nst)nst.style.display='none';
     if(nsub)nsub.textContent=`Оновлено: ${D.news_generated_kyiv||D.generated_at_kyiv} · ${D.news.length} матеріалів за добу · тільки 6 культур і зерновий ринок`;
     ng.innerHTML=D.news.map(n=>{const u=safeUrl(n.url);const tag=u?'a':'div';
-      return `<${tag} class="news-card" ${u?`href="${u}" target="_blank" rel="noopener"`:''}><div class="news-src" style="color:${String(n.source).startsWith('@')?'var(--accent)':'var(--green)'}">${esc(n.source)}</div><div class="news-title">${esc(n.title)}</div>${n.summary?`<div class="news-summary">${esc(n.summary)}</div>`:''}<div class="news-date">${esc(n.date||'')}</div></${tag}>`;}).join('');
+      return `<${tag} class="news-card" data-cp="${esc(n.crop||'*')}" ${u?`href="${u}" target="_blank" rel="noopener"`:''}><div class="news-src" style="color:${String(n.source).startsWith('@')?'var(--accent)':'var(--green)'}">${esc(n.source)}</div><div class="news-title">${esc(n.title)}</div>${n.summary?`<div class="news-summary">${esc(n.summary)}</div>`:''}<div class="news-date">${esc(n.date||'')}</div></${tag}>`;}).join('');
   }else if(nsub){nsub.textContent='Свіжих новин за добу не знайдено — нижче статичний список джерел';}
 
   // ── Барометр «на зараз» (0–100) — живий, з даних дня ──
@@ -632,10 +656,7 @@ INJECTION_JS = r"""
   // ── Вибір культури (вимога власника 16.11.2026): угорі — культура, сторінка лише по ній ──
   // Кожна культура — своя «сторінка» з адресою #пшениця тощо; «Всі» — загальна стрічка. Вибір запам'ятовується.
   (function(){
-    const NEWS_KW={'ріпак':/ріпак|рапс|rapeseed|canola/i,'соняшник':/соняшн|подсолн|sunflower/i,'соя':/(^|[^а-яіїєґ])со[яїюєю]([^а-яіїєґ]|$)|соєв|soy/i,
-      'кукурудза':/кукурудз|кукуруз|corn|maize/i,'ячмінь':/ячмін|ячмен|barley/i,'пшениця':/пшениц|wheat/i};
-    document.querySelectorAll('#newsGrid .news-card').forEach(card=>{const t=card.textContent;const hit=D.cultures.filter(c=>NEWS_KW[c]&&NEWS_KW[c].test(t));
-      if(hit.length)card.dataset.cps='|'+hit.join('|')+'|';});   // новини без культури (порти, курс, загальні) — видно завжди
+    // новини: data-cp ставить build (news_crop) — одна культура або «*» (загальна, лише у «Всі культури»)
     if(!document.getElementById('cropPickCss')){const st=document.createElement('style');st.id='cropPickCss';st.textContent=`
       .crop-pick{position:sticky;z-index:40;background:var(--bg);padding:6px 0;margin:0;border-bottom:1px solid var(--border)}
       .crop-pick-row{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 2px}
@@ -664,12 +685,15 @@ INJECTION_JS = r"""
       bar.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.c===c));
       const ab=bar.querySelector('button.active');if(ab&&ab.scrollIntoView)ab.scrollIntoView({block:'nearest',inline:'center'});
       const h=document.getElementById('cropPickHint');
-      if(h)h.textContent=c?'Лише '+c+': висновок, ціни, бал, дельта, Telegram-оферти, новини по культурі. Пальне, добрива, земля і загальні новини — для всіх.':'Оберіть культуру — на сторінці лишиться інформація тільки по ній.';
+      if(h)h.textContent=c?'Лише '+c+': висновок, ціни, бал, дельта, Telegram-оферти, новини по культурі. Пальне, добрива й земля — для всіх; загальні новини ринку — у «Всі культури».':'Оберіть культуру — на сторінці лишиться інформація тільки по ній.';
       // Telegram: синхронізуємо чіпи фільтра з вибором
       const chip=document.querySelector(`#tgFilters .tg-chip[data-c="${q(c)}"]`);if(chip&&!chip.classList.contains('active'))chip.click();
       const tb=document.getElementById('tgBody'),tw=document.querySelector('#tgSection .tg-table-wrap');
       if(tb&&tw){const old=document.getElementById('tgEmpty');if(old)old.remove();
         if(c&&![...tb.querySelectorAll('tr[data-cp]')].some(r=>r.dataset.cp===c))tw.insertAdjacentHTML('afterend',`<div class="tg-empty" id="tgEmpty">По культурі «${esc(c)}» у Telegram-каналах за 2 дні постів немає — ціни дивіться в картці культури вище.</div>`);}
+      const ng2=document.getElementById('newsGrid');
+      if(ng2){const o=document.getElementById('newsEmpty');if(o)o.remove();
+        if(c&&![...ng2.querySelectorAll('.news-card')].some(n=>n.dataset.cp===c))ng2.insertAdjacentHTML('afterend',`<div class="tg-empty" id="newsEmpty">Окремих новин по культурі «${esc(c)}» за добу немає. Загальні новини ринку й огляди кількох культур — у «Всі культури».</div>`);}
       try{localStorage.setItem('agroCrop',c);}catch(_){}
       const want=c?'#'+encodeURIComponent(c):' ';
       if((location.hash||' ')!==want.trim()&&!(c===''&&!location.hash))history.replaceState(null,'',c?want:location.pathname+location.search);
@@ -731,6 +755,8 @@ def main():
         print(f"     ✂ {r['culture']} {r['price_uah']:,.0f} {r.get('source')} — {r['excluded_reason']}")
 
     news_items = news.get("items", [])[:50]
+    for n in news_items:
+        n["crop"] = news_crop(n)
     ngen = news.get("generated_at", "")
     try:
         ngen_k = datetime.fromisoformat(ngen).astimezone(KYIV).strftime("%d.%m.%Y %H:%M")

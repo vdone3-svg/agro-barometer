@@ -104,3 +104,16 @@ def test_crop_picker_tags_every_culture_block():
     for cls in ('crop-card', 'sum-card', 'tg-insight', 'delta-card-inner'):
         assert f'class="{cls}" data-cp=' in js, cls
     assert 'baro-signal-now\':\'\'}" data-cp=' in js
+
+
+def test_news_one_crop_or_general():
+    nc = bb.news_crop
+    assert nc({"title": "Ціни на ріпак у портах зросли"}) == "ріпак"
+    assert nc({"title": "Експорт: пшениця, кукурудза і ячмінь за листопад"}) is None      # огляд → загальна
+    assert nc({"title": "Ціни в портах Одеси", "summary": "Кукурудза подорожчала на 200 грн"}) == "кукурудза"
+    assert nc({"title": "Кукурудза дорожчає", "summary": "на тлі пшениці й сої"}) == "кукурудза"   # заголовок важливіший
+    assert nc({"title": "НБУ змінив облікову ставку"}) is None
+    assert nc({"title": "Соя: переробники знизили ціни"}) == "соя"
+    assert nc({"title": "Соєвий шрот дешевшає"}) == "соя"
+    assert nc({"title": "Нова соціальна програма для аграріїв"}) is None   # «соц» ≠ соя
+    assert nc({"title": "Sunflower oil prices"}) == "соняшник"
