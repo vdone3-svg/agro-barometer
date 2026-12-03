@@ -117,3 +117,8 @@ def test_news_one_crop_or_general():
     assert nc({"title": "Соєвий шрот дешевшає"}) == "соя"
     assert nc({"title": "Нова соціальна програма для аграріїв"}) is None   # «соц» ≠ соя
     assert nc({"title": "Sunflower oil prices"}) == "соняшник"
+
+
+def test_refresh_button_in_page():
+    src = pathlib.Path("build_barometer.py").read_text(encoding="utf-8")
+    assert "refreshBtn" in src and "cache:'no-store'" in src and "generated_at_kyiv" in src

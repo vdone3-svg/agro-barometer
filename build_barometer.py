@@ -653,6 +653,37 @@ INJECTION_JS = r"""
       `Тригер: селітра <span class="trigger-hit">&lt; 26 тис.</span>, карбамід <span class="trigger-hit">&lt; 29 тис.</span> — форвардна закупка.`;
   })();
 
+  // ── Кнопка «Оновити» (вимога власника 03.12.2026) ──
+  // Відкрита сторінка сама не оновлюється. Кнопка завантажує свіжу версію в обхід кешу;
+  // раз на 10 хв і при поверненні на вкладку сторінка тихо перевіряє, чи вийшли нові дані, і підсвічує кнопку.
+  (function(){
+    const meta=document.querySelector('.header-meta');if(!meta)return;
+    if(!document.getElementById('refreshCss')){const st=document.createElement('style');st.id='refreshCss';st.textContent=`
+      .refresh-btn{border:1.5px solid var(--border);background:var(--surface);color:var(--fg);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;min-height:34px;cursor:pointer;white-space:nowrap}
+      .refresh-btn:hover{border-color:var(--accent)}
+      .refresh-btn.has-new{background:var(--accent);border-color:var(--accent);color:#fff;animation:pulse 2s infinite}
+      .refresh-btn[disabled]{opacity:.6;cursor:wait}`;document.head.appendChild(st);}
+    const btn=document.createElement('button');btn.type='button';btn.className='refresh-btn';btn.id='refreshBtn';
+    btn.textContent='⟳ Оновити';btn.title='Дані на сторінці: '+(D.generated_at_kyiv||'');
+    meta.appendChild(btn);
+    const mine=String(D.generated_at_kyiv||'');
+    const reload=()=>{btn.disabled=true;btn.textContent='⟳ Оновлюю…';
+      const u=new URL(location.href);u.searchParams.set('r',Date.now());location.replace(u.toString());};
+    btn.addEventListener('click',reload);
+    let busy=false,last=0;
+    async function check(){
+      if(busy||document.hidden||Date.now()-last<60000)return;busy=true;last=Date.now();
+      try{const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+        const m=(await r.text()).match(/"generated_at_kyiv":\s*"([^"]*)"/);
+        if(m&&m[1]&&m[1]!==mine){btn.classList.add('has-new');btn.textContent='⟳ Є нові дані — оновити';btn.title='На сайті: '+m[1]+' · у вас: '+mine;}
+      }catch(_){}finally{busy=false;}
+    }
+    setInterval(check,10*60*1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
+    // прибрати службовий ?r=… з адреси після оновлення
+    try{const u=new URL(location.href);if(u.searchParams.has('r')){u.searchParams.delete('r');history.replaceState(null,'',u.pathname+u.search+u.hash);}}catch(_){}
+  })();
+
   // ── Вибір культури (вимога власника 16.11.2026): угорі — культура, сторінка лише по ній ──
   // Кожна культура — своя «сторінка» з адресою #пшениця тощо; «Всі» — загальна стрічка. Вибір запам'ятовується.
   (function(){
