@@ -407,7 +407,14 @@ def best_prices(records):
 
 
 def prepare_land(land):
-    recs = land.get("records", [])
+    from land_filter import kiro_status
+    recs = []
+    for r in land.get("records", []):   # страховка: повторна перевірка області за текстом оголошення
+        ok, why = kiro_status(r.get("raw", "") or "")
+        if ok or not r.get("raw"):
+            recs.append(r)
+        else:
+            print(f"   ✂ земля: {r.get('source')} {r.get('district') or '?'} — {why}")
     if not recs:
         return {"records": [], "stats": {}, "generated_at": land.get("generated_at","")}
     sales = [r for r in recs if r.get("type") == "продаж"]
@@ -542,7 +549,7 @@ INJECTION_JS = r"""
   const land=D.land;
   if(land&&land.records&&land.records.length){
     const st=land.stats;
-    const rows=land.records.slice(0,12).map(r=>`<tr${ra(r.url)}><td>${go(r.url)}${r.type==='продаж'?'💰':'📋'} ${esc(r.district||'?')}</td><td>${r.size_ha?Number(r.size_ha).toFixed(2)+' га':'?'}</td><td class="num">${r.price_per_ha?fmt(r.price_per_ha)+' ₴/га':'—'}</td><td class="num">${r.rent_per_lot?fmt(r.rent_per_lot)+' ₴':'—'}</td><td class="num">${r.yield_pct?Number(r.yield_pct).toFixed(1)+'%':'—'}</td><td style="color:var(--fg3);font-size:10px">${esc(r.source||'?')}</td></tr>`).join('');
+    const rows=land.records.slice(0,12).map(r=>`<tr${ra(r.url)}><td>${go(r.url)}${r.type==='продаж'?'💰':'📋'} ${esc(r.district||'Кіровоградська обл.')}</td><td>${r.size_ha?Number(r.size_ha).toFixed(2)+' га':'?'}</td><td class="num">${r.price_per_ha?fmt(r.price_per_ha)+' ₴/га':'—'}</td><td class="num">${r.rent_per_lot?fmt(r.rent_per_lot)+' ₴':'—'}</td><td class="num">${r.yield_pct?Number(r.yield_pct).toFixed(1)+'%':'—'}</td><td style="color:var(--fg3);font-size:10px">${esc(r.source||'?')}</td></tr>`).join('');
     const sec=document.createElement('div');sec.className='tg-section';
     sec.innerHTML=`<div class="sec-head"><div class="sec-title">🏡 Земельний ринок — Кіровоградська обл.</div><div class="sec-sub">Telegram-лоти за 3 дні · оголошення, не угоди · натисніть рядок, щоб відкрити лот</div></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px">

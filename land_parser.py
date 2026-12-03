@@ -21,17 +21,8 @@ API_HASH = _api_hash
 
 LAND_CHANNELS = ["landinvestua", "dobrozem_offers", "kupipai"]
 
-# Ключові слова для Кіровоградської обл.
-KIRO_KW = [
-    "кіровоградська", "кіровоград", "кировоград",
-    "олександрійськ", "олександрі",
-    "знам'янськ", "знам'янк", "знамянськ",
-    "онуфріївськ", "новгородківськ", "бобринецьк",
-    "світловодськ", "гайворонськ", "добровеличківськ",
-    "кропивниц", "кропівниц",
-    "3522",  # код кадастрового номера Кіровоградської обл.
-    "3521", "3523", "3524", "3525",  # коди районів
-]
+# Фільтр області — у land_filter.py (жорсткі правила з 03.12.2026: кадастр 35, явна область або район)
+from land_filter import is_kirovohrad, kiro_status  # noqa: E402
 
 # Патерни для витягування даних
 PRICE_HA_RE = re.compile(
@@ -63,12 +54,6 @@ RENTER_RE = re.compile(
     r"(?:орендар|орендує)[^\n:]*[:\s]+([^\n]{5,60})",
     re.IGNORECASE
 )
-
-
-def is_kirovohrad(text):
-    """Перевіряє чи повідомлення стосується Кіровоградської обл."""
-    t = text.lower()
-    return any(kw in t for kw in KIRO_KW)
 
 
 def parse_land_message(text, channel, msg_date):
@@ -103,6 +88,7 @@ def parse_land_message(text, channel, msg_date):
         "renter":     "",
         "cadastral":  "",
         "raw":        text[:500],
+        "region_check": kiro_status(text)[1],
     }
 
     # Район
