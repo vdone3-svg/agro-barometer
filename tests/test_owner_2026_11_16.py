@@ -83,12 +83,13 @@ def test_logistics_panel_removed():
 
 
 def test_segments_split_port_and_inland():
+    today = dt.datetime.now().strftime("%d.%m.%Y")   # дата сьогодні: інакше після 2 днів ціни «несвіжі» і тест падав (простій 19.11–03.12)
     recs = bb.enrich([
-        {"source": "a", "culture": "пшениця", "quality": "2 кл", "price_uah": 8000, "location": "Бессарабськам.Ізмаїл", "region": "Одеська", "date": "16.11.2026"},
-        {"source": "a", "culture": "пшениця", "quality": "3 кл", "price_uah": 7900, "location": "Ренійський МП", "basis": "CPT порт", "date": "16.11.2026"},
-        {"source": "b", "culture": "пшениця", "quality": "2 кл", "price_uah": 4750, "location": "Глобинська", "region": "Полтавська", "date": "16.11.2026"},
-        {"source": "b", "culture": "пшениця", "quality": "3 кл", "price_uah": 4650, "location": "Миргород", "region": "Полтавська", "date": "16.11.2026"},
-        {"source": "b", "culture": "пшениця", "quality": "3 кл", "price_uah": 4600, "location": "Прилуки", "region": "Чернігівська", "date": "16.11.2026"},
+        {"source": "a", "culture": "пшениця", "quality": "2 кл", "price_uah": 8000, "location": "Бессарабськам.Ізмаїл", "region": "Одеська", "date": today},
+        {"source": "a", "culture": "пшениця", "quality": "3 кл", "price_uah": 7900, "location": "Ренійський МП", "basis": "CPT порт", "date": today},
+        {"source": "b", "culture": "пшениця", "quality": "2 кл", "price_uah": 4750, "location": "Глобинська", "region": "Полтавська", "date": today},
+        {"source": "b", "culture": "пшениця", "quality": "3 кл", "price_uah": 4650, "location": "Миргород", "region": "Полтавська", "date": today},
+        {"source": "b", "culture": "пшениця", "quality": "3 кл", "price_uah": 4600, "location": "Прилуки", "region": "Чернігівська", "date": today},
     ])
     seg = bb.best_prices(recs)["пшениця"]["segments"]
     m = {x["name"]: x for x in seg["market"]}
